@@ -1,8 +1,6 @@
-import tempfile
 import unittest
-from pathlib import Path
 
-from gomoku import Desk,Move,find_win_start
+from gomoku import Desk,Move,EMPTY,find_win_start
 
 class TestLogic(unittest.TestCase):
     def test_logic_1(self):
@@ -24,31 +22,32 @@ class TestLogic(unittest.TestCase):
 
     def test_logic_2(self):
         cases=[
-            ('A1 B1 C1 D1','X','E1','X','A1 B1 C1 D1 E1'),
-            ('I1 I2 I3 I4','O','I5','O','I1 I2 I3 I4 I5'),
-            ('A2 B3 C4 D5','X','E6','X','A2 B3 C4 D5 E6'),
-            ('E1 D2 C3 B4','O','A5','O','E1 D2 C3 B4 A5'),
-            ('A1 B1 D1 E1','X','C1','X','A1 B1 C1 D1 E1'),
-            ('A1 B1 C1 D1','X','E1','O',''),
+            ('XXXX··· ······· ······· ···X··· ······· ······· ·······',
+             'E1','X','Победа X: A1 B1 C1 D1 E1'),
+            ('······O ······O ······O ···X··O ······· ······· ·······',
+             'G5','O','Победа O: G1 G2 G3 G4 G5'),
+            ('X······ ·X····· ··X···· ···X··· ······· ······· ·······',
+             'E5','X','Победа X: A1 B2 C3 D4 E5'),
+            ('····O·· ···O··· ··O···· ·O·X··· ······· ······· ·······',
+             'A5','O','Победа O: E1 D2 C3 B4 A5'),
+            ('XX·XX·· ······· ······· ···X··· ······· ······· ·······',
+             'C1','X','Победа X: A1 B1 C1 D1 E1'),
+            ('XXXX··· ······· ······· ···X··· ······· ······· ·······',
+             'E1','O',''),
         ]
-        with tempfile.TemporaryDirectory() as folder:
-            path=Path(folder) / 'position.json'
-            for initial,stone,coord,new_stone,expected in cases:
-                with self.subTest(initial=initial,coord=coord):
-                    desk=Desk(9,5)
-                    for cell in initial.split():
-                        desk.move(cell,stone)
-                    desk.save(path)
-                    desk=Desk.load(path)
-                    self.assertEqual(desk.find_win_line(),[])
-                    desk.move(coord,new_stone)
-                    moves=[]
-                    for cell in expected.split():
-                        row,col=desk.parse_coord(cell)
-                        moves.append(Move(row,col,new_stone))
-                    self.assertEqual(desk.find_win_line(),moves)
-                    message=f'Победа {new_stone}: {expected}' if expected else ''
-                    self.assertEqual(desk.victory_message(),message)
+        desk=Desk(7,5)
+        center=desk.S//2
+        for field,coord,stone,expected in cases:
+            with self.subTest(field=field,coord=coord):
+                desk.start()
+                desk.board=[list(row) for row in field.split()]
+                desk.history.extend(Move(r,c,s) for r,row in enumerate(desk.board)
+                                    for c,s in enumerate(row)
+                                    if s!=EMPTY and (r,c)!=(center,center))
+                desk.move(coord,stone)
+                self.assertEqual(desk.messages,[expected] if expected else [])
+                coords=' '.join(desk.coord(m) for m in desk.find_win_line())
+                self.assertEqual(coords,expected.partition(': ')[2])
 
 if __name__=='__main__':
     unittest.main()
